@@ -1,0 +1,47 @@
+{{- if .Values.postgres.enabled }}
+# PostgreSQL для Django (у Docker Compose з теми 4 це був сервіс db)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "django-app.postgresHost" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "django-app.postgresHost" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "django-app.postgresHost" . }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image | quote }}
+          ports:
+            - containerPort: {{ .Values.postgres.port }}
+          # Беремо POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD з того самого ConfigMap
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-config
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "django-app.postgresHost" . }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "django-app.postgresHost" . }}
+  ports:
+    - port: {{ .Values.postgres.port }}
+      targetPort: {{ .Values.postgres.port }}
+{{- end }}
