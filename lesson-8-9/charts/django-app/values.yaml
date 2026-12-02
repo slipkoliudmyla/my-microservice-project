@@ -1,0 +1,63 @@
+# ---------- Образ Django ----------
+# repository і tag оновлює Jenkins після кожної збірки (stage «Update Chart Tag in Git»),
+# а Argo CD бачить новий коміт і розгортає нову версію.
+image:
+  repository: 123456789012.dkr.ecr.us-west-2.amazonaws.com/lesson-8-9-django
+  tag: v1.0.0
+  pullPolicy: IfNotPresent
+
+# Початкова кількість подів (далі кількістю керує HPA)
+replicaCount: 2
+
+containerPort: 8000
+
+# ---------- Service ----------
+# LoadBalancer створює в AWS балансувальник із публічною адресою
+service:
+  type: LoadBalancer
+  port: 80
+
+# ---------- Ресурси пода ----------
+# requests обов'язкові для HPA: відсоток навантаження рахується саме від них
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# ---------- HPA (Horizontal Pod Autoscaler) ----------
+# Від 2 до 6 подів; новий под додається, коли середнє навантаження CPU > 70%
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# ---------- ConfigMap: змінні середовища з теми 4 (docker-compose.yml) ----------
+# POSTGRES_HOST не задаємо тут: шаблон сам підставить адресу PostgreSQL із цього чарта.
+config:
+  POSTGRES_DB: devops
+  POSTGRES_USER: devops
+  POSTGRES_PASSWORD: devops-local-password
+  POSTGRES_PORT: "5432"
+  DJANGO_SECRET_KEY: django-insecure-local-devops-only
+  DJANGO_ALLOWED_HOSTS: "*"
+
+# ---------- PostgreSQL ----------
+# Проста база для навчального проєкту (дані не зберігаються після перезапуску пода)
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  port: 5432
+
+# ---------- Ingress (бонус, потрібен власний домен) ----------
+ingress:
+  enabled: false
+  className: nginx
+  host: yourdomain.com
+  path: /
+  pathType: Prefix
+  tls: true
+  clusterIssuer: letsencrypt-prod
