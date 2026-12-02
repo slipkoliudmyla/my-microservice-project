@@ -1,0 +1,4 @@
+# Кастомна конфігурація Argo CD: вебінтерфейс доступний зовні через AWS LoadBalancer
+server:
+  service:
+    type: LoadBalancer
