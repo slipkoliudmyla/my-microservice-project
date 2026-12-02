@@ -1,0 +1,33 @@
+# Репозиторій і гілка (Terraform перезаписує їх через set у argo_cd.tf)
+gitRepoUrl: https://github.com/slipkoliudmyla/my-microservice-project.git
+gitBranch: lesson-8-9
+
+# Застосунки, якими керує Argo CD
+applications:
+  - name: django-app
+    project: default
+    # Шлях до Helm-чарта всередині репозиторію
+    path: lesson-8-9/charts/django-app
+    helm:
+      releaseName: django
+      valueFiles:
+        - values.yaml
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: default
+    syncPolicy:
+      automated:
+        prune: true     # видаляти з кластера те, чого вже немає в Git
+        selfHeal: true  # повертати стан із Git, якщо хтось змінив кластер вручну
+
+# Git-репозиторії, які знає Argo CD.
+# Репозиторій публічний, тому логін і пароль не потрібні;
+# для приватного додайте username і password (PAT).
+repositories:
+  - name: my-microservice-project
+    username: ""
+    password: ""
+
+repoConfig:
+  insecure: "false"
+  enableLfs: "false"
