@@ -1,0 +1,21 @@
+{{- range .Values.repositories }}
+---
+# Секрет із міткою secret-type: repository — так Argo CD дізнається про Git-репозиторій
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-{{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  type: git
+  url: {{ $.Values.gitRepoUrl }}
+  {{- if .username }}
+  username: {{ .username | quote }}
+  password: {{ .password | quote }}
+  {{- end }}
+  insecure: {{ $.Values.repoConfig.insecure | quote }}
+  enableLfs: {{ $.Values.repoConfig.enableLfs | quote }}
+{{- end }}
