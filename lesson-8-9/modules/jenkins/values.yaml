@@ -1,0 +1,100 @@
+# Конфігурація Helm-чарта Jenkins.
+# Це шаблон для templatefile() у jenkins.tf: Terraform підставляє сюди адресу ECR, репозиторій і гілку.
+# Подвійний долар перед дужками Terraform залишає як звичайний, і тоді значення Jenkins бере зі змінних середовища.
+
+controller:
+  # Публічний доступ до Jenkins через AWS LoadBalancer
+  serviceType: LoadBalancer
+  servicePort: 80
+  targetPort: 8080
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
+  # Плагіни на додачу до стандартних (kubernetes, workflow-aggregator, git, configuration-as-code)
+  additionalPlugins:
+    - job-dsl:latest
+    - github:latest
+    - credentials-binding:latest
+    - pipeline-model-definition:latest
+
+  # Jenkins Configuration as Code: усе налаштування — у коді, без кліків в UI
+  JCasC:
+    defaultConfig: true
+    configScripts:
+      # Креденшели GitHub: значення приходять зі змінних середовища (set_sensitive у jenkins.tf)
+      credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: github-token
+                      username: "$${GITHUB_USERNAME}"
+                      password: "$${GITHUB_TOKEN}"
+                      description: GitHub PAT
+
+      # Глобальні змінні, які бачить кожен pipeline
+      global-env: |
+        jenkins:
+          globalNodeProperties:
+            - envVars:
+                env:
+                  - key: ECR_REGISTRY
+                    value: "${ecr_registry}"
+                  - key: ECR_REPOSITORY
+                    value: "${ecr_repository}"
+                  - key: CHART_REPO_URL
+                    value: "${git_repo_url}"
+                  - key: CHART_BRANCH
+                    value: "${git_branch}"
+
+      # Pipeline-джоба створюється автоматично (Job DSL) і бере Jenkinsfile з репозиторію.
+      # Кожні 2 хвилини Jenkins перевіряє, чи з'явились нові коміти в гілці.
+      pipeline-job: |
+        jobs:
+          - script: |
+              pipelineJob('goit-django-docker') {
+                description('Build Django image with Kaniko, push to ECR, update Helm chart tag in Git')
+                properties {
+                  pipelineTriggers {
+                    triggers {
+                      pollSCM {
+                        scmpoll_spec('H/2 * * * *')
+                      }
+                    }
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('${git_repo_url}')
+                          credentials('github-token')
+                        }
+                        branches('*/${git_branch}')
+                      }
+                    }
+                    scriptPath('lesson-8-9/Jenkinsfile')
+                    lightweight(false)
+                  }
+                }
+              }
+
+# Диск для даних Jenkins (створюється через StorageClass ebs-sc і EBS CSI Driver)
+persistence:
+  enabled: true
+  storageClass: ebs-sc
+  size: 10Gi
+
+# Сервіс-акаунт створено в Terraform (з IAM-роллю через IRSA), тому Helm його не створює
+serviceAccount:
+  create: false
+  name: ${service_account_name}
