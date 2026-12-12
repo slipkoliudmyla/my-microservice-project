@@ -1,0 +1,6 @@
+apiVersion: v2
+name: django-app
+description: Helm-чарт для Django-застосунку з теми 4 (Deployment, Service, ConfigMap, HPA)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
