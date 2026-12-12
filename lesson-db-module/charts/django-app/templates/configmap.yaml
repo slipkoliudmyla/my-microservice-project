@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  {{- range $key, $val := .Values.config }}
+  {{ $key }}: {{ $val | quote }}
+  {{- end }}
+  {{- if .Values.postgres.enabled }}
+  POSTGRES_HOST: {{ include "django-app.postgresHost" . | quote }}
+  {{- end }}
